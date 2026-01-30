@@ -1,0 +1,18 @@
+# Speech-to-Text Evaluation Framework
+# Core dependencies
+jiwer>=3.0.0
+
+# Whisper v3 Large dependencies
+transformers>=4.36.0
+torch>=2.0.0
+accelerate>=0.25.0
+
+# Azure AI Speech service
+azure-cognitiveservices-speech>=1.34.0
+requests>=2.28.0
+
+# Environment management
+python-dotenv>=1.0.0
+
+# Utility dependencies
+numpy>=1.24.0

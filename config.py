@@ -26,6 +26,8 @@ class AzureSpeechConfig:
     subscription_key: str = field(default_factory=lambda: os.environ.get("AZURE_SPEECH_KEY", ""))
     region: str = field(default_factory=lambda: os.environ.get("AZURE_SPEECH_REGION", "eastus"))
     language: str = "ro-RO"
+    phrase_list: list = field(default_factory=lambda: [p.strip() for p in os.environ.get("AZURE_SPEECH_PHRASE_LIST", "").split(",") if p.strip()])
+    endpoint_id: str = field(default_factory=lambda: os.environ.get("AZURE_SPEECH_ENDPOINT_ID", ""))
 
 
 @dataclass
@@ -34,6 +36,8 @@ class AzureSpeechContainerConfig:
     host: str = field(default_factory=lambda: os.environ.get("AZURE_SPEECH_CONTAINER_HOST", "localhost"))
     port: int = field(default_factory=lambda: int(os.environ.get("AZURE_SPEECH_CONTAINER_PORT", "5000")))
     language: str = "ro-RO"
+    phrase_list: list = field(default_factory=lambda: [p.strip() for p in os.environ.get("AZURE_SPEECH_PHRASE_LIST", "").split(",") if p.strip()])
+    endpoint_id: str = field(default_factory=lambda: os.environ.get("AZURE_SPEECH_ENDPOINT_ID", ""))
 
 
 @dataclass

@@ -123,6 +123,8 @@ class EvaluationRunner:
                     subscription_key=self.config.azure_speech.subscription_key,
                     region=self.config.azure_speech.region,
                     language=self.config.azure_speech.language,
+                    phrase_list=self.config.azure_speech.phrase_list,
+                    endpoint_id=self.config.azure_speech.endpoint_id or None,
                 )
                 self.register_provider(azure_realtime)
             else:
@@ -146,6 +148,8 @@ class EvaluationRunner:
                 host=self.config.azure_speech_container.host,
                 port=self.config.azure_speech_container.port,
                 language=self.config.azure_speech_container.language,
+                phrase_list=self.config.azure_speech_container.phrase_list,
+                endpoint_id=self.config.azure_speech_container.endpoint_id or None,
             )
             self.register_provider(azure_container)
     
@@ -391,8 +395,8 @@ def main():
         nargs="+",
         #default=["azure_speech_realtime"],
         #default=["azure_speech_fast"],
-        default=["whisper"],
-        #default=["azure_speech_container"],
+        #default=["whisper"],
+        default=["azure_speech_container"],
         help="Providers to evaluate"
     )
     parser.add_argument(

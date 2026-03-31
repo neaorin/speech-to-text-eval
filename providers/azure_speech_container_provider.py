@@ -1,9 +1,37 @@
 """Azure AI Speech service provider using a locally deployed container."""
 
+import os
 import time
-from typing import Optional
+from typing import List, Optional
 
 from .base import BaseTranscriptionProvider, TranscriptionResult
+
+import azure.cognitiveservices.speech as speechsdk
+
+
+class _BinaryFileReaderCallback(speechsdk.audio.PullAudioInputStreamCallback):
+    """Callback to read binary audio data from a file for compressed audio input."""
+
+    def __init__(self, filename: str):
+        super().__init__()
+        self._file_h = open(filename, "rb")
+
+    def read(self, buffer: memoryview) -> int:
+        try:
+            size = buffer.nbytes
+            frames = self._file_h.read(size)
+            buffer[:len(frames)] = frames
+            return len(frames)
+        except Exception as ex:
+            print(f"Exception in `read`: {ex}")
+            raise
+
+    def close(self) -> None:
+        try:
+            self._file_h.close()
+        except Exception as ex:
+            print(f"Exception in `close`: {ex}")
+            raise
 
 
 class AzureSpeechContainerProvider(BaseTranscriptionProvider):
@@ -30,7 +58,9 @@ class AzureSpeechContainerProvider(BaseTranscriptionProvider):
         host: str = "localhost",
         port: int = 5000,
         language: str = "ro-RO",
-        subscription_key: Optional[str] = None
+        subscription_key: Optional[str] = None,
+        phrase_list: Optional[List[str]] = None,
+        endpoint_id: Optional[str] = None
     ):
         """
         Initialize the Azure Speech container provider.
@@ -40,12 +70,16 @@ class AzureSpeechContainerProvider(BaseTranscriptionProvider):
             port: Port the container is listening on (default: 5000).
             language: Language code for speech recognition (default: "ro-RO").
             subscription_key: Optional API key (required for billing, but recognition works locally).
+            phrase_list: Optional list of phrases to boost recognition accuracy.
+            endpoint_id: Optional custom model endpoint ID for Custom Speech.
         """
         self._host = host
         self._port = port
         self._language = language
         self._subscription_key = subscription_key or "none"
         self._endpoint = f"ws://{host}:{port}"
+        self._phrase_list = phrase_list or []
+        self._endpoint_id = endpoint_id
     
     @property
     def name(self) -> str:
@@ -61,8 +95,6 @@ class AzureSpeechContainerProvider(BaseTranscriptionProvider):
         Returns:
             TranscriptionResult with the transcribed text.
         """
-        import azure.cognitiveservices.speech as speechsdk
-        
         start_time = time.time()
         
         try:
@@ -73,14 +105,24 @@ class AzureSpeechContainerProvider(BaseTranscriptionProvider):
             )
             speech_config.speech_recognition_language = self._language
             
-            # Configure audio input from file
-            audio_config = speechsdk.AudioConfig(filename=audio_path)
+            # Use custom model endpoint if configured
+            if self._endpoint_id:
+                speech_config.endpoint_id = self._endpoint_id
+            
+            # Configure audio input from file (support compressed formats like MP3)
+            audio_config = self._create_audio_config(speechsdk, audio_path)
             
             # Create recognizer
             speech_recognizer = speechsdk.SpeechRecognizer(
                 speech_config=speech_config,
                 audio_config=audio_config
             )
+            
+            # Add phrase list to boost recognition accuracy
+            if self._phrase_list:
+                phrase_list_grammar = speechsdk.PhraseListGrammar.from_recognizer(speech_recognizer)
+                for phrase in self._phrase_list:
+                    phrase_list_grammar.addPhrase(phrase)
             
             # Perform continuous recognition to handle longer audio files
             all_results = []
@@ -148,3 +190,25 @@ class AzureSpeechContainerProvider(BaseTranscriptionProvider):
                 processing_time_seconds=processing_time,
                 error=str(e)
             )
+
+    @staticmethod
+    def _create_audio_config(speechsdk, audio_path: str):
+        """Create an AudioConfig, using compressed stream for non-WAV files."""
+        ext = os.path.splitext(audio_path)[1].lower()
+        format_map = {
+            ".mp3": speechsdk.AudioStreamContainerFormat.MP3,
+            ".ogg": speechsdk.AudioStreamContainerFormat.OGG_OPUS,
+            ".opus": speechsdk.AudioStreamContainerFormat.OGG_OPUS,
+            ".flac": speechsdk.AudioStreamContainerFormat.FLAC,
+        }
+        if ext in format_map:
+            compressed_format = speechsdk.audio.AudioStreamFormat(
+                compressed_stream_format=format_map[ext]
+            )
+            callback = _BinaryFileReaderCallback(audio_path)
+            stream = speechsdk.audio.PullAudioInputStream(
+                stream_format=compressed_format,
+                pull_stream_callback=callback
+            )
+            return speechsdk.audio.AudioConfig(stream=stream)
+        return speechsdk.AudioConfig(filename=audio_path)

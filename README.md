@@ -43,6 +43,31 @@ speech-to-text-eval/
 pip install -r requirements.txt
 ```
 
+### GStreamer (required for compressed audio formats)
+
+If you plan to use compressed audio files (MP3, OGG, OPUS, FLAC) with the Azure Speech SDK providers, you must install GStreamer:
+
+**Windows:**
+
+1. Download the installer from [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/download/)
+2. Install to `C:\gstreamer` (run in PowerShell as admin):
+   ```powershell
+   msiexec /passive INSTALLLEVEL=1000 INSTALLDIR=C:\gstreamer /i <installer>.msi
+   ```
+3. Set environment variables:
+   - `GST_PLUGIN_PATH` = `C:\gstreamer\1.0\msvc_x86_64\lib\gstreamer-1.0`
+   - `GSTREAMER_ROOT_X86_64` = `C:\gstreamer\1.0\msvc_x86_64`
+4. Add `C:\gstreamer\1.0\msvc_x86_64\bin` to your system `PATH`
+5. Reboot
+
+**Linux (Debian/Ubuntu):**
+
+```bash
+sudo apt-get install libgstreamer1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly
+```
+
+> **Note:** WAV/PCM files work without GStreamer. GStreamer is only needed for compressed formats.
+
 ## Configuration
 
 ### Environment Variables
